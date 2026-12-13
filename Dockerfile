@@ -21,13 +21,14 @@ RUN echo "root:root6767" | chpasswd
 # Install NVM
 RUN curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.6/install.sh | bash
 
-# Install Node.js 24 and PM2, then create a stable symlink for the PATH
+# Install Node.js 24 and PM2, then symlink the version dir (not the bin dir)
 RUN . "$NVM_DIR/nvm.sh" && \
     nvm install 24 && \
     nvm alias default 24 && \
     npm install -g pm2 && \
-    ln -s "$(dirname "$(nvm which 24)")" /root/.nvm/versions/node/current
+    ln -sfn "$(dirname "$(dirname "$(nvm which default)")")" "$NVM_DIR/versions/node/current"
 
-ENV PATH="/root/.nvm/versions/node/current/bin:$PATH"
+ENV PATH="$NVM_DIR/versions/node/current/bin:$PATH"
 
-CMD ["sh", "-c", "pm2 start $(which dropbear) --name sshd -- -F && pm2 logs"]
+# Source nvm.sh at runtime as a safety net so pm2 always resolves
+CMD ["bash", "-c", ". $NVM_DIR/nvm.sh && pm2 start $(which dropbear) --name sshd -- -F && pm2 logs"]
